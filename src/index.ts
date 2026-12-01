@@ -162,6 +162,11 @@ export interface Adapter {
   schrijfAfdruk?(afdruk: Afdruk): Promise<void>;
   leesAfdruk?(): Promise<Afdruk | null>;
   /**
+   * Dit exemplaar verwijderen (een bestand in de verkenner): het stuk is in
+   * het platform vernietigd of overgebracht, en deze kopie hoort er niet meer.
+   */
+  verwijderKopie?(): Promise<void>;
+  /**
    * Het bestand zoals de werkomgeving het bewaart (docx, odt …), base64. Het
    * platform legt dat vast als de versie; de html uit leverInhoud gaat mee
    * als weergave. Zonder dit vermogen is de html zelf de versie.
@@ -360,6 +365,11 @@ export interface Versie {
   omgeving?: Omgeving;
   /** De laatste integriteitscontrole; ontbreekt = nog niet gecontroleerd. */
   integriteit?: Integriteitscontrole;
+  /**
+   * Deze versie is vernietigd (alleen bij een persoonlijk stuk): inhoud,
+   * weergaven en controlegetal zijn weg; nummer en tijdstip blijven.
+   */
+  vernietigd?: string;
 }
 
 /**
@@ -385,6 +395,14 @@ export interface Informatieobject {
   versleuteld?: boolean;
   /** Tijdstip waarop de sleutel is vernietigd; de inhoud is dan onleesbaar, de registratie blijft. */
   onleesbaarGemaakt?: string | null;
+  /**
+   * Het stuk is vernietigd of overgebracht: van het stuk is alleen de
+   * identificatie over (en deze markering). Inhoud, versies, metadata en de
+   * details in het logboek zijn weg.
+   */
+  vernietigd?: Vernietiging | null;
+  /** Legal hold: niet vernietigen en niet onleesbaar maken, ook niet na de bewaartermijn. */
+  legalHold?: { sinds: string } | null;
   /** De status uit de metadata (rol status), als het model die heeft. */
   status?: string | null;
   /** Per status de dag waarop het stuk die status voor het eerst kreeg. */
@@ -402,6 +420,74 @@ export interface Informatieobject {
    */
   doorgegeven?: { status: string; aantal: number; rol: "zaak" | "dossier"; waarde: string };
 }
+
+export interface Vernietiging {
+  op: string;
+  /** persoonlijk: door de maker; vernietiging: via een vernietigingslijst; overbrenging: naar een archiefdienst. */
+  soort: "persoonlijk" | "vernietiging" | "overbrenging";
+  /** Bij overbrenging: waarheen, en het kenmerk daar. */
+  archiefdienst?: string;
+  kenmerk?: string;
+  /** De vernietigingslijst (verklaring van vernietiging of overbrenging). */
+  lijst?: string;
+}
+
+/**
+ * Een lijst van zakelijke stukken om te vernietigen (bewaartermijn verstreken,
+ * waardering vernietigen) of over te brengen (blijvend bewaren). Opgesteld en
+ * goedgekeurd door informatiebeheer; na uitvoeren is ze de verklaring van
+ * vernietiging (of overbrenging): per stuk identificatie, objecttype, klasse
+ * en datum, zonder titel of inhoud.
+ */
+export interface Vernietigingslijst {
+  id: string;
+  soort: "vernietiging" | "overbrenging";
+  status: "concept" | "goedgekeurd" | "afgewezen" | "uitgevoerd";
+  toelichting?: string | null;
+  opgesteld: string;
+  opgesteldDoor: { sub: string; naam?: string };
+  beoordeeld?: string | null;
+  beoordeeldDoor?: { sub: string; naam?: string } | null;
+  beoordeling?: string | null;
+  uitgevoerd?: string | null;
+  archiefdienst?: string | null;
+  kenmerk?: string | null;
+  regels: Vernietigingsregel[];
+}
+
+export interface Vernietigingsregel {
+  object: string;
+  objecttype: string;
+  /** Tot het uitvoeren: om het stuk te herkennen. Daarna weg. */
+  titel?: string | null;
+  resultaat: string;
+  klasse: string;
+  waardering: string;
+  archiefactiedatum?: string | null;
+  /** Na uitvoeren: vernietigd (of overgebracht), of overgeslagen met de reden. */
+  uitkomst?: "vernietigd" | "overgebracht" | "overgeslagen" | null;
+  reden?: string | null;
+  op?: string | null;
+}
+
+/** Instellingen per gemeente voor bewaren en vernietigen (beheerportaal). */
+export interface Bewaarinstellingen {
+  /** De maker mag een persoonlijk stuk vernietigen. */
+  persoonlijkVernietigen: boolean;
+  /** De maker mag één versie van een persoonlijk stuk vernietigen. */
+  persoonlijkeVersieVernietigen: boolean;
+  /** Een vernietigingslijst keurt een ander goed dan wie haar opstelde. */
+  vierOgen: boolean;
+  /** De bewaartermijn en legal hold ook in de opslag zetten (S3 Object Lock). */
+  bewaartermijnInOpslag: boolean;
+}
+
+export const STANDAARD_BEWAARINSTELLINGEN: Bewaarinstellingen = {
+  persoonlijkVernietigen: true,
+  persoonlijkeVersieVernietigen: true,
+  vierOgen: true,
+  bewaartermijnInOpslag: true,
+};
 
 /** Een wijziging aan een vergrendeld stuk, ter beoordeling door een vrijgever. */
 export interface Wijzigingsvoorstel {
@@ -464,6 +550,17 @@ export const GEBEURTENISTYPEN = [
   "voorstel.afgewezen",
   // Archiefregeling 2026, art. 2.8 en 7.1: een integriteitscontrole die niet klopt (mogelijk een te melden incident).
   "integriteit.afwijking",
+  // Vernietigen (OA-ontwerp vernietigen): een persoonlijk stuk door de maker, een zakelijk via een vernietigingslijst.
+  "object.vernietigd",
+  "versie.vernietigd",
+  "object.overgebracht",
+  "legalhold.gezet",
+  "legalhold.opgeheven",
+  "vernietigingslijst.opgesteld",
+  "vernietigingslijst.goedgekeurd",
+  "vernietigingslijst.afgewezen",
+  "vernietigingslijst.uitgevoerd",
+  "gemeente.instellingen-gewijzigd",
 ] as const;
 
 export type Gebeurtenistype = (typeof GEBEURTENISTYPEN)[number];
@@ -543,6 +640,12 @@ export const VASTLEG = {
   versies: (id: string) => `/api/vastleg/objecten/${encodeURIComponent(id)}/versies`,
   /** Sleutel vernietigen: alleen voor de rol beheerder, met een reden. */
   onleesbaar: (id: string) => `/api/vastleg/objecten/${encodeURIComponent(id)}/onleesbaar`,
+  /** Een persoonlijk stuk vernietigen, door de maker: alle versies, de metadata en de details in het logboek. */
+  vernietigen: (id: string) => `/api/vastleg/objecten/${encodeURIComponent(id)}/vernietigen`,
+  /** Eén versie van een persoonlijk stuk vernietigen, door de maker. */
+  versieVernietigen: (id: string, nummer: number) => `/api/vastleg/objecten/${encodeURIComponent(id)}/versies/${nummer}/vernietigen`,
+  /** Legal hold zetten of opheffen (rol beheerder). */
+  legalHold: (id: string) => `/api/vastleg/objecten/${encodeURIComponent(id)}/legal-hold`,
   /** Persoonsgegevens versleuteld registreren; geeft de plaatshouders terug. */
   pii: (id: string) => `/api/vastleg/objecten/${encodeURIComponent(id)}/pii`,
   /** Originele waarden inzien (binnen het eigen PPL-niveau); wordt vastgelegd als gebeurtenis. */

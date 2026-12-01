@@ -1,5 +1,12 @@
 # Wijzigingen
 
+## 0.16.1 — 2026-12-01
+
+- Bewaren en vernietigen: gebeurtenistypen `object.vernietigd`, `versie.vernietigd`, `object.overgebracht`, `legalhold.gezet`/`legalhold.opgeheven`, `vernietigingslijst.*` en `gemeente.instellingen-gewijzigd`.
+- `Informatieobject.vernietigd` (datum, wijze: persoonlijk, vernietiging of overbrenging, met archiefdienst en kenmerk) en `legalHold`; `Versie.vernietigd`.
+- Nieuw: `Vernietigingslijst`, `Vernietigingsregel`, `Bewaarinstellingen` en `STANDAARD_BEWAARINSTELLINGEN`; `VASTLEG.vernietigen`, `versieVernietigen` en `legalHold`.
+- Adapter: `verwijderKopie()` (optioneel) haalt een kopie van een vernietigd stuk van deze plek weg, alleen op verzoek van de gebruiker. Ontwerp: `oa-uitrol/docs/ontwerp/vernietigen.md`.
+
 ## 0.16.0 — 2026-11-25
 
 - Adapter: `toonPiiOriginelen(waarden)`, `verbergPiiOriginelen()` en `piiOriginelenZichtbaar()` (optioneel). De werkomgeving toont de originele waarden tijdelijk op de plaats van de plaatshouders, met het document op alleen-lezen: opslaan, exporteren en afdrukken zijn dan niet mogelijk. Alleen voor een opgeslagen, ongewijzigd document. Ontwerp: `oa-uitrol/docs/ontwerp/anonimiseren-in-het-document.md`.
