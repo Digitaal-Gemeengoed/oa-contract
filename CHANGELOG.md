@@ -1,5 +1,12 @@
 # Wijzigingen
 
+## 0.16.2 — 2026-12-01
+
+- Aggregaties (map, dossier, zaak): standaardobjecttypen `OBJECTTYPE_MAP_V1`, `OBJECTTYPE_DOSSIER_V1`, `OBJECTTYPE_ZAAK_V1` (`AGGREGATIETYPEN`; `x-oa-aggregatie` in het schema; status lopend of afgesloten), `aggregatieVan(schema)` en `vertrouwelijkGenoeg()`.
+- `Informatieobject`: `aggregatie`, `onderdeelVan` (de keten), `afwijking`, `geerfd` (classificatie, minimale vertrouwelijkheid, voorstellen) en `aantalOnderdelen`; `legalHold.van` bij een legal hold van de aggregatie. Nieuwe typen `AggregatieVerwijzing`, `Geerfd`, `AggregatieOnderdeel`, `BestandInMap`, `MapVanBestand`.
+- Gebeurtenissen `relatie.onderdeel-van`, `relatie.losgemaakt`, `classificatie.afgeweken`, `classificatie.gevolgd`; routes `LEES.onderdelen`, `VASTLEG.onderdeelVan`, `VASTLEG.classificatieVolgen`.
+- Adapter (optioneel): `isMap()`, `mapInhoud()` en `mapVanBestand()`. Ontwerp: `oa-uitrol/docs/ontwerp/aggregaties.md`.
+
 ## 0.16.1 — 2026-12-01
 
 - Bewaren en vernietigen: gebeurtenistypen `object.vernietigd`, `versie.vernietigd`, `object.overgebracht`, `legalhold.gezet`/`legalhold.opgeheven`, `vernietigingslijst.*` en `gemeente.instellingen-gewijzigd`.

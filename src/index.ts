@@ -167,6 +167,15 @@ export interface Adapter {
    */
   verwijderKopie?(): Promise<void>;
   /**
+   * De werkomgeving is een map (de verkenner): het paneel toont dan de
+   * aggregatie (map, dossier of zaak) in plaats van een stuk.
+   */
+  isMap?(): boolean;
+  /** Bij een map: de bestanden en mappen erin, met hun identificatie als ze in het platform staan. */
+  mapInhoud?(): Promise<BestandInMap[]>;
+  /** Bij een bestand: de dichtstbijzijnde geregistreerde map waar het in staat. */
+  mapVanBestand?(): Promise<MapVanBestand | null>;
+  /**
    * Het bestand zoals de werkomgeving het bewaart (docx, odt …), base64. Het
    * platform legt dat vast als de versie; de html uit leverInhoud gaat mee
    * als weergave. Zonder dit vermogen is de html zelf de versie.
@@ -401,8 +410,21 @@ export interface Informatieobject {
    * details in het logboek zijn weg.
    */
   vernietigd?: Vernietiging | null;
-  /** Legal hold: niet vernietigen en niet onleesbaar maken, ook niet na de bewaartermijn. */
-  legalHold?: { sinds: string } | null;
+  /**
+   * Legal hold: niet vernietigen en niet onleesbaar maken, ook niet na de
+   * bewaartermijn. Met van: geërfd van die aggregatie (dit stuk zelf heeft er geen).
+   */
+  legalHold?: { sinds: string; van?: AggregatieVerwijzing } | null;
+  /** Dit object is een aggregatie (map, dossier of zaak), zonder eigen inhoud. */
+  aggregatie?: Aggregatieniveau | null;
+  /** De aggregaties waar dit object in zit, de dichtstbijzijnde eerst. */
+  onderdeelVan?: AggregatieVerwijzing[];
+  /** Het stuk volgt de classificatie van zijn aggregatie niet: eigen classificatie, met de reden. */
+  afwijking?: { reden: string; door: string; op: string } | null;
+  /** Wat van de aggregatie komt: bepalend (classificatie, legal hold, minimale vertrouwelijkheid) of als voorstel. */
+  geerfd?: Geerfd | null;
+  /** Bij een aggregatie: hoeveel objecten er direct in zitten. */
+  aantalOnderdelen?: number;
   /** De status uit de metadata (rol status), als het model die heeft. */
   status?: string | null;
   /** Per status de dag waarop het stuk die status voor het eerst kreeg. */
@@ -419,6 +441,55 @@ export interface Informatieobject {
    * stukken in dezelfde zaak of hetzelfde dossier kregen dezelfde status.
    */
   doorgegeven?: { status: string; aantal: number; rol: "zaak" | "dossier"; waarde: string };
+}
+
+export const AGGREGATIENIVEAUS = ["map", "dossier", "zaak"] as const;
+export type Aggregatieniveau = (typeof AGGREGATIENIVEAUS)[number];
+
+export interface AggregatieVerwijzing {
+  identificatie: string;
+  niveau: Aggregatieniveau;
+  titel?: string | null;
+}
+
+/**
+ * Wat een stuk van zijn aggregatie erft (OA-ontwerp aggregaties). Bepalend:
+ * de classificatie en de bewaartermijn (tenzij het stuk met een reden afwijkt),
+ * een legal hold en de minimale vertrouwelijkheid. Voorstel: beschrijvende
+ * velden die het stuk zelf nog niet heeft (veldnaam in het schema van het stuk → waarde).
+ */
+export interface Geerfd {
+  classificatie?: AggregatieVerwijzing;
+  vertrouwelijkheid?: { minimum: string; van: AggregatieVerwijzing };
+  voorstel?: Record<string, string>;
+  van: AggregatieVerwijzing;
+}
+
+/** Een object in een aggregatie, zoals de inhoud van een aggregatie het toont. */
+export interface AggregatieOnderdeel {
+  identificatie: string;
+  objecttype: string;
+  titel: string | null;
+  aggregatie?: Aggregatieniveau | null;
+  /** Het stuk wijkt af van de classificatie van de aggregatie. */
+  afwijking?: boolean;
+  vernietigd?: string | null;
+  /** Het formaat van de laatste versie (docx, pdf …), als het een stuk met inhoud is. */
+  formaat?: string | null;
+}
+
+/** De aggregatie die een stuk in de verkenner omsluit (de dichtstbijzijnde map met een afdruk). */
+export interface MapVanBestand {
+  identificatie: string;
+  naam: string;
+}
+
+/** Een bestand in een map, zoals de verkenner het ziet. */
+export interface BestandInMap {
+  naam: string;
+  /** De identificatie uit de afdruk, als het bestand in het platform staat. */
+  identificatie?: string;
+  map?: boolean;
 }
 
 export interface Vernietiging {
@@ -555,6 +626,11 @@ export const GEBEURTENISTYPEN = [
   "versie.vernietigd",
   "object.overgebracht",
   "legalhold.gezet",
+  // Aggregaties: een stuk in of uit een map, dossier of zaak; afwijken van de classificatie ervan.
+  "relatie.onderdeel-van",
+  "relatie.losgemaakt",
+  "classificatie.afgeweken",
+  "classificatie.gevolgd",
   "legalhold.opgeheven",
   "vernietigingslijst.opgesteld",
   "vernietigingslijst.goedgekeurd",
@@ -624,6 +700,8 @@ export const LEES = {
   /** Het voorgestelde document als html (om te beoordelen). */
   voorstelWeergave: (id: string) => `/api/lees/voorstellen/${encodeURIComponent(id)}/weergave`,
   gebeurtenissen: (id: string) => `/api/lees/objecten/${encodeURIComponent(id)}/gebeurtenissen`,
+  /** De objecten die direct in een aggregatie (map, dossier, zaak) zitten. */
+  onderdelen: (id: string) => `/api/lees/objecten/${encodeURIComponent(id)}/onderdelen`,
   wieBenIk: "/api/lees/wie-ben-ik",
   /** De inhoud van een versie: het origineel. */
   inhoud: (id: string, nummer: number) => `/api/lees/objecten/${encodeURIComponent(id)}/versies/${nummer}/inhoud`,
@@ -671,6 +749,10 @@ export const VASTLEG = {
   aard: (id: string) => `/api/vastleg/objecten/${encodeURIComponent(id)}/aard`,
   /** De classificatie van een stuk vastleggen (klasse uit de selectielijst en eigen attributen). */
   classificatie: (id: string) => `/api/vastleg/objecten/${encodeURIComponent(id)}/classificatie`,
+  /** Een object in een aggregatie zetten ({ aggregatie: id }) of eruit halen ({ aggregatie: null }). */
+  onderdeelVan: (id: string) => `/api/vastleg/objecten/${encodeURIComponent(id)}/onderdeel-van`,
+  /** Weer de classificatie van de aggregatie volgen (de afwijking opheffen). */
+  classificatieVolgen: (id: string) => `/api/vastleg/objecten/${encodeURIComponent(id)}/classificatie/volgen`,
   /** Een wijzigingsvoorstel indienen voor een vergrendeld stuk. */
   voorstel: (id: string) => `/api/vastleg/objecten/${encodeURIComponent(id)}/voorstellen`,
   /** Een voorstel goedkeuren (wordt een nieuwe versie) of afwijzen; alleen een vrijgever, niet de indiener. */

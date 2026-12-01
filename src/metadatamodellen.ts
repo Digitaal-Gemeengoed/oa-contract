@@ -542,3 +542,21 @@ export function rolWaarden(schema: unknown, metadata: Record<string, unknown>): 
   }
   return uit;
 }
+
+/** Het niveau van een aggregatietype (map, dossier, zaak), of null voor een stuk. */
+export function aggregatieVan(schema: unknown): "map" | "dossier" | "zaak" | null {
+  const n = (schema as { "x-oa-aggregatie"?: unknown } | null)?.["x-oa-aggregatie"];
+  return n === "map" || n === "dossier" || n === "zaak" ? n : null;
+}
+
+/**
+ * Is waarde ten minste zo vertrouwelijk als minimum? De volgorde is die van de
+ * waardelijst in het schema (van openbaar naar geheim). Staat een van beide
+ * er niet in, dan weten we het niet: dan geen bezwaar.
+ */
+export function vertrouwelijkGenoeg(opties: readonly string[] | undefined, waarde: string, minimum: string): boolean {
+  if (!opties) return true;
+  const i = opties.indexOf(waarde);
+  const j = opties.indexOf(minimum);
+  return i < 0 || j < 0 || i >= j;
+}

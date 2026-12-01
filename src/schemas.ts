@@ -105,3 +105,85 @@ export const OBJECTTYPE_DOCUMENT_V1 = {
     },
   },
 } as const;
+
+// ---------------------------------------------------------------------------
+// Aggregaties: map, dossier en zaak (OA-ontwerp aggregaties)
+// ---------------------------------------------------------------------------
+
+/** De statussen van een aggregatie. Bij "afgesloten" gaat de bewaartermijn van de stukken erin in. */
+export const AGGREGATIESTATUSSEN = ["lopend", "afgesloten"] as const;
+
+const aggregatieVelden = {
+  naam: { type: "string", minLength: 2, maxLength: 200, title: "Naam", description: "De naam zoals een lezer die verwacht (MDTO: naam).", "x-mdto": "naam", "x-oa-rol": "titel" },
+  omschrijving: { type: "string", maxLength: 2000, title: "Omschrijving", description: "Waar het over gaat, in één of twee zinnen.", "x-mdto": "omschrijving", "x-oa-rol": "omschrijving" },
+  informatiecategorie: {
+    enum: [...WOO_INFORMATIECATEGORIEEN],
+    title: "Informatiecategorie (Woo)",
+    description: "Voorstel voor de stukken erin.",
+    "x-mdto": "classificatie",
+    "x-oa-rol": "informatiecategorie",
+  },
+  vertrouwelijkheid: {
+    enum: [...VERTROUWELIJKHEID],
+    title: "Vertrouwelijkheid",
+    description: "Ten minste deze vertrouwelijkheid geldt ook voor de stukken erin.",
+    "x-mdto": "beperkingGebruik",
+    "x-oa-rol": "vertrouwelijkheid",
+  },
+  taak: { type: "string", maxLength: 200, title: "Taak", description: "Uit hoofde van welke taak (Archiefregeling 2026, art. 2.5). Voorstel voor de stukken erin.", "x-mdto": "activiteit", "x-oa-rol": "taak" },
+  status: {
+    enum: [...AGGREGATIESTATUSSEN],
+    default: "lopend",
+    title: "Status",
+    description: "Bij afgesloten gaat de bewaartermijn van de stukken in.",
+    "x-oa-rol": "status",
+  },
+} as const;
+
+function aggregatietype<N extends string>(naam: N, titel: string, niveau: "map" | "dossier" | "zaak", extra: Record<string, unknown>, verplicht: string[]) {
+  return {
+    naam,
+    versie: 1,
+    titel,
+    status: "actief",
+    vervaldatum: null,
+    schema: {
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      type: "object",
+      "x-oa-aggregatie": niveau,
+      "x-mdto-aggregatieniveau": niveau === "map" ? "Archiefstuk-ordening" : "Dossier",
+      required: ["naam", "vertrouwelijkheid", ...verplicht],
+      additionalProperties: false,
+      properties: { naam: aggregatieVelden.naam, ...extra, omschrijving: aggregatieVelden.omschrijving, informatiecategorie: aggregatieVelden.informatiecategorie, vertrouwelijkheid: aggregatieVelden.vertrouwelijkheid, taak: aggregatieVelden.taak, status: aggregatieVelden.status },
+    },
+  } as const;
+}
+
+/** Een map: ordening zonder eigen archiefbetekenis, maar wel met kenmerken voor wat erin staat. */
+export const OBJECTTYPE_MAP_V1 = aggregatietype("map", "Map", "map", {}, []);
+
+/** Een dossier (MDTO aggregatieniveau Dossier). */
+export const OBJECTTYPE_DOSSIER_V1 = aggregatietype(
+  "dossier",
+  "Dossier",
+  "dossier",
+  { kenmerk: { type: "string", maxLength: 100, title: "Dossierkenmerk", description: "Het kenmerk van het dossier, als het er een heeft.", "x-mdto": "identificatie", "x-oa-rol": "dossier" } },
+  [],
+);
+
+/**
+ * Een zaak. De zaak zelf woont in het zaaksysteem (ZGW Zaken-API); hier
+ * staan het zaaknummer en eventueel de verwijzing, geen zaakgegevens.
+ */
+export const OBJECTTYPE_ZAAK_V1 = aggregatietype(
+  "zaak",
+  "Zaak",
+  "zaak",
+  {
+    zaaknummer: { type: "string", minLength: 1, maxLength: 100, title: "Zaaknummer", description: "De identificatie van de zaak in het zaaksysteem.", "x-oa-rol": "zaak" },
+    zaakUrl: { type: "string", maxLength: 500, pattern: "^https://", title: "Zaak in het zaaksysteem", description: "De URL van de zaak in de Zaken-API (optioneel)." },
+  },
+  ["zaaknummer"],
+);
+
+export const AGGREGATIETYPEN = [OBJECTTYPE_MAP_V1, OBJECTTYPE_DOSSIER_V1, OBJECTTYPE_ZAAK_V1] as const;
