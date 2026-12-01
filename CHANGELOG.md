@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 0.16.3 — 2026-12-01
+
+- Dossier versie 2 (`OBJECTTYPE_DOSSIER_V2`) met het verplichte veld `soort` (`DOSSIERSOORTEN`: projectdossier, objectdossier, personeelsdossier, Woo-dossier, overig dossier), zoals in de demo; dossiers van versie 1 blijven geldig.
+- `Informatieobject.laatsteWijziging` (`op`, `door`): de laatste vastlegging.
+
 ## 0.16.2 — 2026-12-01
 
 - Aggregaties (map, dossier, zaak): standaardobjecttypen `OBJECTTYPE_MAP_V1`, `OBJECTTYPE_DOSSIER_V1`, `OBJECTTYPE_ZAAK_V1` (`AGGREGATIETYPEN`; `x-oa-aggregatie` in het schema; status lopend of afgesloten), `aggregatieVan(schema)` en `vertrouwelijkGenoeg()`.

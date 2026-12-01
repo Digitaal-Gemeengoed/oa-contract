@@ -186,4 +186,22 @@ export const OBJECTTYPE_ZAAK_V1 = aggregatietype(
   ["zaaknummer"],
 );
 
-export const AGGREGATIETYPEN = [OBJECTTYPE_MAP_V1, OBJECTTYPE_DOSSIER_V1, OBJECTTYPE_ZAAK_V1] as const;
+/** De soorten dossier, zoals in de demo; elk met een eigen pictogram in de verkenner. */
+export const DOSSIERSOORTEN = ["projectdossier", "objectdossier", "personeelsdossier", "Woo-dossier", "overig dossier"] as const;
+
+/** Dossier, versie 2: met de soort (voor het pictogram, en om op te zoeken). Dossiers van versie 1 blijven geldig. */
+export const OBJECTTYPE_DOSSIER_V2 = (() => {
+  const v1 = aggregatietype(
+    "dossier",
+    "Dossier",
+    "dossier",
+    {
+      soort: { enum: [...DOSSIERSOORTEN], title: "Soort dossier", description: "Bijvoorbeeld een projectdossier of een personeelsdossier." },
+      kenmerk: { type: "string", maxLength: 100, title: "Dossierkenmerk", description: "Het kenmerk van het dossier, als het er een heeft.", "x-mdto": "identificatie", "x-oa-rol": "dossier" },
+    },
+    ["soort"],
+  );
+  return { ...v1, versie: 2 } as const;
+})();
+
+export const AGGREGATIETYPEN = [OBJECTTYPE_MAP_V1, OBJECTTYPE_DOSSIER_V1, OBJECTTYPE_DOSSIER_V2, OBJECTTYPE_ZAAK_V1] as const;

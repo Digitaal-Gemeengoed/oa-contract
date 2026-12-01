@@ -425,6 +425,8 @@ export interface Informatieobject {
   geerfd?: Geerfd | null;
   /** Bij een aggregatie: hoeveel objecten er direct in zitten. */
   aantalOnderdelen?: number;
+  /** De laatste vastlegging (gebeurtenis) bij dit object: wanneer en door wie. */
+  laatsteWijziging?: { op: string; door: string | null } | null;
   /** De status uit de metadata (rol status), als het model die heeft. */
   status?: string | null;
   /** Per status de dag waarop het stuk die status voor het eerst kreeg. */
