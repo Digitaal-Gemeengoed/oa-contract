@@ -1,5 +1,12 @@
 # Wijzigingen
 
+## 0.17.0 — 2026-12-02
+
+- Woo-verzoeken (OA-ontwerp woo, fase 1): procedures (nu `woo-verzoek`, bij een `Woo-dossier`) met stappen en taaksoorten, taken, werkgroepen en het logboek van een behandeling.
+- `wooTermijn`: de beslistermijn (vier weken vanaf de dag na ontvangst, verdagen met twee, opschorten voor zienswijzen, door naar de eerstvolgende werkdag volgens de Algemene termijnenwet) met de stand en een uitleg. Met `feestdagen`, `isWerkdag`, `werkdagOfVolgende`.
+- LEES/VASTLEG: procedures, procedure, procedureVan (een stuk vindt de behandeling van zijn dossier), taken, werkgroepen, medewerkers; procedures, procedureActie, taken, taak.
+- Bewaarinstelling `wooToestemmingEigenaar` (standaard uit), voor fase 3.
+
 ## 0.16.3 — 2026-12-01
 
 - Dossier versie 2 (`OBJECTTYPE_DOSSIER_V2`) met het verplichte veld `soort` (`DOSSIERSOORTEN`: projectdossier, objectdossier, personeelsdossier, Woo-dossier, overig dossier), zoals in de demo; dossiers van versie 1 blijven geldig.

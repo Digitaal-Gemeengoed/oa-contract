@@ -553,6 +553,11 @@ export interface Bewaarinstellingen {
   vierOgen: boolean;
   /** De bewaartermijn en legal hold ook in de opslag zetten (S3 Object Lock). */
   bewaartermijnInOpslag: boolean;
+  /**
+   * Woo: vóór een stuk in een Woo-dossier komt, de eigenaar (de maker) om
+   * toestemming vragen, met een taak (OA-ontwerp woo, fase 3).
+   */
+  wooToestemmingEigenaar: boolean;
 }
 
 export const STANDAARD_BEWAARINSTELLINGEN: Bewaarinstellingen = {
@@ -560,6 +565,7 @@ export const STANDAARD_BEWAARINSTELLINGEN: Bewaarinstellingen = {
   persoonlijkeVersieVernietigen: true,
   vierOgen: true,
   bewaartermijnInOpslag: true,
+  wooToestemmingEigenaar: false,
 };
 
 /** Een wijziging aan een vergrendeld stuk, ter beoordeling door een vrijgever. */
@@ -709,6 +715,16 @@ export const LEES = {
   inhoud: (id: string, nummer: number) => `/api/lees/objecten/${encodeURIComponent(id)}/versies/${nummer}/inhoud`,
   /** Een weergave van een versie, bijvoorbeeld de html. */
   weergave: (id: string, nummer: number, formaat: Formaat) => `/api/lees/objecten/${encodeURIComponent(id)}/versies/${nummer}/weergaven/${formaat}`,
+  /** Procedures (Woo-verzoeken): open, of alle (?status=alle). */
+  procedures: (status?: "open" | "alle") => `/api/lees/procedures${status ? `?status=${status}` : ""}`,
+  procedure: (id: string) => `/api/lees/procedures/${encodeURIComponent(id)}`,
+  /** De procedure van een dossier, of van het dossier waarin een stuk staat (null als er geen is). */
+  procedureVan: (object: string) => `/api/lees/objecten/${encodeURIComponent(object)}/procedure`,
+  /** Taken voor mij (ook via een werkgroep), of van één object (?object=…). */
+  taken: (object?: string) => `/api/lees/taken${object ? `?object=${encodeURIComponent(object)}` : ""}`,
+  werkgroepen: "/api/lees/werkgroepen",
+  /** Medewerkers die de assistent hebben gebruikt (om een taak aan toe te wijzen). */
+  medewerkers: "/api/lees/medewerkers",
   /** Zoeken in de index van de eigen gemeente; elk resultaat is bevestigd in het register. */
   zoeken: (vraag: Zoekvraag) => `/api/lees/zoeken?${zoekparameters(vraag)}`,
 } as const;
@@ -751,6 +767,14 @@ export const VASTLEG = {
   aard: (id: string) => `/api/vastleg/objecten/${encodeURIComponent(id)}/aard`,
   /** De classificatie van een stuk vastleggen (klasse uit de selectielijst en eigen attributen). */
   classificatie: (id: string) => `/api/vastleg/objecten/${encodeURIComponent(id)}/classificatie`,
+  /** Een procedure starten bij een dossier (Woo-verzoek). */
+  procedures: "/api/vastleg/procedures",
+  /** Iets aan een procedure doen: stap, verdagen, opschorten, hervatten, besluit, afronden, wijzigen. */
+  procedureActie: (id: string, actie: "stap" | "verdagen" | "opschorten" | "hervatten" | "besluit" | "afronden" | "wijzigen") =>
+    `/api/vastleg/procedures/${encodeURIComponent(id)}/${actie}`,
+  taken: "/api/vastleg/taken",
+  /** De status van een taak (bezig, afgerond, geweigerd, vervallen), met een uitkomst. */
+  taak: (id: string) => `/api/vastleg/taken/${encodeURIComponent(id)}`,
   /** Een object in een aggregatie zetten ({ aggregatie: id }) of eruit halen ({ aggregatie: null }). */
   onderdeelVan: (id: string) => `/api/vastleg/objecten/${encodeURIComponent(id)}/onderdeel-van`,
   /** Weer de classificatie van de aggregatie volgen (de afwijking opheffen). */
@@ -1096,3 +1120,4 @@ export * from "./metadatamodellen.js";
 export * from "./archiefwet.js";
 export * from "./classificatie.js";
 export * from "./meting.js";
+export * from "./woo.js";
