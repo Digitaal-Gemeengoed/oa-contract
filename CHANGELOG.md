@@ -1,5 +1,15 @@
 # Wijzigingen
 
+## 0.19.0 — 2026-12-02
+
+- Woo, fase 3 (OA-ontwerp woo): zoeken zoals de demo.
+  - De zoektaal: `parseerZoekvraag` met woorden, `"zin"`, `-uitsluiten` en `naam:`, `door:`, `soort:`, `dossier:`, plus `indexTekst` en `pastBij`.
+  - `Zoekvraag` kent nu doel, behandeling, filters en sorteren; `Zoekresultaat` en `Zoekantwoord` kennen titel, formaat, map/dossier, gewijzigd (door), bescherming, de Woo-stand en facetten.
+  - Treffers van de schijven en uit een centrale index (`SchijfTreffer`, `CentraalTreffer`).
+  - Verwijzingen (`WooVerwijzing`: een vaste versie; opgenomen, wacht op de eigenaar, bezwaar) en de zoekslag (`Zoekslag`).
+  - `zoektermenUit`, en de zoekslagen in de inventarislijst.
+  - LEES `zoekenCentraal`, `wooZoekslagen`; VASTLEG `wooVerwijzingen`, `wooVerwijzing`, `wooZoekslag`.
+
 ## 0.18.0 — 2026-12-02
 
 - Woo, fase 2 (OA-ontwerp woo): de weigeringsgronden (`WOO_GRONDEN`: art. 5.1 lid 1 a–e, lid 2 a–i, lid 5 en art. 5.2) met een voorstel per soort persoonsgegeven (`WOO_GROND_VOOR_SOORT`). De beoordeling per stuk (`WooStuk`, `WooStukInvoer`, `WooDossierStuk`: openbaar, deels openbaar, niet openbaar, reeds openbaar), passages met plaatshouder en grond (`wooLabel`: "[PERSOON 1 · 5.1.2.e]"), keuzes en toevoegingen van de behandelaar.

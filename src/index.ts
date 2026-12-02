@@ -1,5 +1,6 @@
 import type { Rol } from "./metadatamodellen.js";
 import type { Bewaren, Classificatie } from "./classificatie.js";
+import type { Bescherming, Facet, WooVerwijzingStatus, Zoekdoel, Zoeksortering } from "./zoeken.js";
 /**
  * Het contract van de Office Assistent.
  *
@@ -729,6 +730,9 @@ export const LEES = {
   medewerkers: "/api/lees/medewerkers",
   /** Zoeken in de index van de eigen gemeente; elk resultaat is bevestigd in het register. */
   zoeken: (vraag: Zoekvraag) => `/api/lees/zoeken?${zoekparameters(vraag)}`,
+  /** De centrale zoekindex van de gemeente (OpenSearch, Solr), via de integratielaag. */
+  zoekenCentraal: (tekst: string, aantal = 20) => `/api/lees/zoeken/centraal?${new URLSearchParams({ tekst, aantal: String(aantal) })}`,
+  wooZoekslagen: (procedure: string) => `/api/lees/procedures/${encodeURIComponent(procedure)}/zoekslagen`,
 } as const;
 
 /** Vastleggen: elke aanroep levert een gebeurtenis op. */
@@ -778,6 +782,10 @@ export const VASTLEG = {
   /** De status van een taak (bezig, afgerond, geweigerd, vervallen), met een uitkomst. */
   taak: (id: string) => `/api/vastleg/taken/${encodeURIComponent(id)}`,
   wooStuk: (procedure: string, object: string) => `/api/vastleg/procedures/${encodeURIComponent(procedure)}/stukken/${encodeURIComponent(object)}`,
+  wooVerwijzingen: (procedure: string) => `/api/vastleg/procedures/${encodeURIComponent(procedure)}/verwijzingen`,
+  wooVerwijzing: (procedure: string, object: string, actie: "intrekken" | "opnemen") =>
+    `/api/vastleg/procedures/${encodeURIComponent(procedure)}/verwijzingen/${encodeURIComponent(object)}/${actie}`,
+  wooZoekslag: (procedure: string) => `/api/vastleg/procedures/${encodeURIComponent(procedure)}/zoekslagen`,
   wooStukBevestigen: (procedure: string, object: string) => `/api/vastleg/procedures/${encodeURIComponent(procedure)}/stukken/${encodeURIComponent(object)}/bevestigen`,
   /** Een object in een aggregatie zetten ({ aggregatie: id }) of eruit halen ({ aggregatie: null }). */
   onderdeelVan: (id: string) => `/api/vastleg/objecten/${encodeURIComponent(id)}/onderdeel-van`,
@@ -794,19 +802,30 @@ export const VASTLEG = {
 // ---------------------------------------------------------------------------
 
 export interface Zoekvraag {
+  /** De zoekvraag, met de zoektaal van parseerZoekvraag ("zin", -uitsluiten, naam:, door:, soort:, dossier:). */
   tekst: string;
   informatiecategorie?: string;
   vertrouwelijkheid?: string;
   objecttype?: string;
-  /** Aantal resultaten, 1 tot 50. */
+  /** Aantal resultaten, 1 tot 100. */
   aantal?: number;
+  /** Waarvoor: om te bewerken, of voor een Woo-verzoek (dan alleen zakelijk, en per stuk of het al is opgenomen). */
+  doel?: Zoekdoel;
+  /** Bij doel woo: de behandeling, om te tonen wat al is opgenomen. */
+  procedure?: string;
+  /** Filters (OA-ontwerp woo, fase 3). */
+  formaat?: string;
+  classificatie?: string;
+  bescherming?: Bescherming;
+  sorteren?: Zoeksortering;
 }
 
 export function zoekparameters(v: Zoekvraag): string {
   const p = new URLSearchParams({ tekst: v.tekst });
-  if (v.informatiecategorie) p.set("informatiecategorie", v.informatiecategorie);
-  if (v.vertrouwelijkheid) p.set("vertrouwelijkheid", v.vertrouwelijkheid);
-  if (v.objecttype) p.set("objecttype", v.objecttype);
+  for (const k of ["informatiecategorie", "vertrouwelijkheid", "objecttype", "doel", "procedure", "formaat", "classificatie", "bescherming", "sorteren"] as const) {
+    const w = v[k];
+    if (w) p.set(k, w);
+  }
   if (v.aantal) p.set("aantal", String(v.aantal));
   return p.toString();
 }
@@ -822,12 +841,31 @@ export interface Zoekresultaat {
   /** Fragmenten uit de index, met <mark> om de treffers. */
   fragmenten: string[];
   score: number;
+  /** Vanaf fase 3 van het Woo-ontwerp: wat de lijst toont. */
+  titel?: string;
+  formaat?: string | null;
+  aggregatie?: Aggregatieniveau | null;
+  gewijzigd?: string | null;
+  gewijzigdDoor?: string | null;
+  /** De map, het dossier of de zaak waar het in zit. */
+  in?: AggregatieVerwijzing | null;
+  classificatie?: string | null;
+  /** Legal hold, onder bewaartermijn, vastgezet voor een Woo-verzoek, versleuteld. */
+  bescherming?: Bescherming[];
+  /** Waar in de index of het register gevonden: inhoud, of alleen naam en kenmerken. */
+  gevondenIn?: "inhoud" | "kenmerken";
+  /** Bij doel woo met een behandeling: is het al opgenomen (en hoe)? */
+  woo?: { status: WooVerwijzingStatus | "in-dossier"; versie?: number } | null;
 }
 
 export interface Zoekantwoord {
   resultaten: Zoekresultaat[];
   /** Treffers in de index die het register niet bevestigde (verwijderd, onleesbaar, andere gemeente). */
   nietBevestigd: number;
+  /** Aantallen per filterwaarde over de resultaten. */
+  facetten?: Facet[];
+  /** Is de inhoud doorzocht (zoekindex), of alleen naam en kenmerken in het register? */
+  inhoudDoorzocht?: boolean;
 }
 
 export interface OnleesbaarMaken {
@@ -1125,3 +1163,4 @@ export * from "./archiefwet.js";
 export * from "./classificatie.js";
 export * from "./meting.js";
 export * from "./woo.js";
+export * from "./zoeken.js";

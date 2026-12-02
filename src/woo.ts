@@ -16,6 +16,7 @@
  */
 
 import type { PiiSoort } from "./index.js";
+import type { Zoekslag } from "./zoeken.js";
 
 export const PROCEDURESOORTEN = ["woo-verzoek"] as const;
 export type Proceduresoort = (typeof PROCEDURESOORTEN)[number];
@@ -453,9 +454,13 @@ export interface WooDossierStuk {
   versie: number;
   /** Verplichte metadatavelden die nog leeg zijn. */
   ontbreekt: string[];
-  /** Heeft de laatste versie een gelakte (geanonimiseerde) weergave? */
+  /** Heeft de beoordeelde (of vastgezette) versie een gelakte (geanonimiseerde) weergave? */
   geanonimiseerd: boolean;
   beoordeling?: WooStuk | null;
+  /** In de map van het dossier, of opgenomen via een verwijzing naar een vaste versie (fase 3). */
+  via?: "dossier" | "verwijzing";
+  /** Bij een verwijzing: de laatste versie van het stuk, als die nieuwer is dan de vastgezette. */
+  nieuwereVersie?: number | null;
 }
 
 /** Wat het paneel bij een concept meegeeft. */
@@ -520,7 +525,7 @@ export function inventarisCsv(regels: InventarisRegel[]): string {
 const esc = (w: string) => w.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** Als html-document: om af te drukken, als PDF/A vast te leggen en bij het besluit te voegen. */
-export function inventarisHtml(regels: InventarisRegel[], kop: { titel: string; kenmerk?: string | null; onderwerp?: string | null; datum: string }): string {
+export function inventarisHtml(regels: InventarisRegel[], kop: { titel: string; kenmerk?: string | null; onderwerp?: string | null; datum: string }, zoekslagen: Zoekslag[] = []): string {
   const gebruikt = WOO_GRONDEN.filter((g) => regels.some((r) => r.gronden.includes(g.code)));
   const rijen = regels
     .map(
@@ -540,6 +545,9 @@ ${kop.onderwerp ? `<p>${esc(kop.onderwerp)}</p>` : ""}
 ${rijen}
 </tbody></table>
 ${gebruikt.length ? `<h2>Toegepaste weigeringsgronden (Wet open overheid)</h2><dl>${gebruikt.map((g) => `<dt>${g.code}</dt><dd>${esc(g.omschrijving)}</dd>`).join("")}</dl>` : ""}
+${zoekslagen.length ? `<h2>Zoekslagen</h2><p>Zo is gezocht naar de documenten die onder het verzoek vallen.</p><table><thead><tr><th>Datum</th><th>Zoekvraag</th><th>Filters</th><th>Gezocht in</th><th>Resultaten</th><th>Toegevoegd</th></tr></thead><tbody>${zoekslagen
+    .map((z) => `<tr><td>${esc(z.op.slice(0, 10))}</td><td>${esc(z.vraag)}</td><td>${esc(Object.entries(z.filters).map(([k, v]) => `${k}: ${v}`).join(", "))}</td><td>${esc(z.bronnen.join(", "))}</td><td>${z.aantal}</td><td>${z.toegevoegd}</td></tr>`)
+    .join("")}</tbody></table>` : ""}
 </body></html>
 `;
 }
