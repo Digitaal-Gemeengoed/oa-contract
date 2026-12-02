@@ -720,6 +720,8 @@ export const LEES = {
   procedure: (id: string) => `/api/lees/procedures/${encodeURIComponent(id)}`,
   /** De procedure van een dossier, of van het dossier waarin een stuk staat (null als er geen is). */
   procedureVan: (object: string) => `/api/lees/objecten/${encodeURIComponent(object)}/procedure`,
+  wooStukken: (procedure: string) => `/api/lees/procedures/${encodeURIComponent(procedure)}/stukken`,
+  wooInventaris: (procedure: string, formaat: "csv" | "html") => `/api/lees/procedures/${encodeURIComponent(procedure)}/inventaris?formaat=${formaat}`,
   /** Taken voor mij (ook via een werkgroep), of van één object (?object=…). */
   taken: (object?: string) => `/api/lees/taken${object ? `?object=${encodeURIComponent(object)}` : ""}`,
   werkgroepen: "/api/lees/werkgroepen",
@@ -775,6 +777,8 @@ export const VASTLEG = {
   taken: "/api/vastleg/taken",
   /** De status van een taak (bezig, afgerond, geweigerd, vervallen), met een uitkomst. */
   taak: (id: string) => `/api/vastleg/taken/${encodeURIComponent(id)}`,
+  wooStuk: (procedure: string, object: string) => `/api/vastleg/procedures/${encodeURIComponent(procedure)}/stukken/${encodeURIComponent(object)}`,
+  wooStukBevestigen: (procedure: string, object: string) => `/api/vastleg/procedures/${encodeURIComponent(procedure)}/stukken/${encodeURIComponent(object)}/bevestigen`,
   /** Een object in een aggregatie zetten ({ aggregatie: id }) of eruit halen ({ aggregatie: null }). */
   onderdeelVan: (id: string) => `/api/vastleg/objecten/${encodeURIComponent(id)}/onderdeel-van`,
   /** Weer de classificatie van de aggregatie volgen (de afwijking opheffen). */

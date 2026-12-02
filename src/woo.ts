@@ -15,6 +15,8 @@
  * termijnenwet, artikel 1 en 3).
  */
 
+import type { PiiSoort } from "./index.js";
+
 export const PROCEDURESOORTEN = ["woo-verzoek"] as const;
 export type Proceduresoort = (typeof PROCEDURESOORTEN)[number];
 
@@ -311,4 +313,233 @@ export interface Procedurelog {
 export interface ProcedureDetail extends Procedure {
   taken: Taak[];
   logboek: Procedurelog[];
+}
+
+// ---------------------------------------------------------------------------
+// Openbaarmaking: beoordeling per stuk, weigeringsgronden, inventarislijst
+// (OA-ontwerp woo, fase 2)
+// ---------------------------------------------------------------------------
+
+/**
+ * De weigeringsgronden van de Woo: artikel 5.1 lid 1 (absoluut), lid 2
+ * (relatief, met belangenafweging), lid 5 (onevenredige benadeling) en
+ * artikel 5.2 (persoonlijke beleidsopvattingen). De code is zoals in de
+ * praktijk bij een gelakte passage: 5.1.2.e = artikel 5.1, tweede lid, onder e.
+ */
+export interface WooGrond {
+  code: string;
+  /** Kort, voor in een keuzelijst. */
+  naam: string;
+  omschrijving: string;
+  absoluut: boolean;
+}
+
+export const WOO_GRONDEN: WooGrond[] = [
+  { code: "5.1.1.a", naam: "Eenheid van de Kroon", omschrijving: "De eenheid van de Kroon in gevaar brengen.", absoluut: true },
+  { code: "5.1.1.b", naam: "Veiligheid van de Staat", omschrijving: "De veiligheid van de Staat schaden.", absoluut: true },
+  { code: "5.1.1.c", naam: "Vertrouwelijke bedrijfsgegevens", omschrijving: "Bedrijfs- en fabricagegegevens die vertrouwelijk aan de overheid zijn meegedeeld.", absoluut: true },
+  { code: "5.1.1.d", naam: "Bijzondere persoonsgegevens", omschrijving: "Bijzondere persoonsgegevens of persoonsgegevens van strafrechtelijke aard (AVG art. 9 en 10).", absoluut: true },
+  { code: "5.1.1.e", naam: "Identificatienummers", omschrijving: "Nummers die bij wet zijn voorgeschreven om personen te identificeren, zoals het BSN.", absoluut: true },
+  { code: "5.1.2.a", naam: "Internationale betrekkingen", omschrijving: "De betrekkingen van Nederland met andere landen, staten en internationale organisaties.", absoluut: false },
+  { code: "5.1.2.b", naam: "Economische of financiële belangen", omschrijving: "De economische of financiële belangen van de Staat, andere publiekrechtelijke lichamen of bestuursorganen.", absoluut: false },
+  { code: "5.1.2.c", naam: "Opsporing en vervolging", omschrijving: "De opsporing en vervolging van strafbare feiten.", absoluut: false },
+  { code: "5.1.2.d", naam: "Inspectie, controle en toezicht", omschrijving: "De inspectie, controle en het toezicht door bestuursorganen.", absoluut: false },
+  { code: "5.1.2.e", naam: "Persoonlijke levenssfeer", omschrijving: "De eerbiediging van de persoonlijke levenssfeer.", absoluut: false },
+  { code: "5.1.2.f", naam: "Concurrentiegevoelige gegevens", omschrijving: "Andere concurrentiegevoelige bedrijfs- en fabricagegegevens.", absoluut: false },
+  { code: "5.1.2.g", naam: "Milieu", omschrijving: "De bescherming van het milieu waarop de informatie betrekking heeft.", absoluut: false },
+  { code: "5.1.2.h", naam: "Beveiliging", omschrijving: "De beveiliging van personen en bedrijven en het voorkomen van sabotage.", absoluut: false },
+  { code: "5.1.2.i", naam: "Goed functioneren", omschrijving: "Het goed functioneren van de Staat, andere publiekrechtelijke lichamen of bestuursorganen.", absoluut: false },
+  { code: "5.1.5", naam: "Onevenredige benadeling", omschrijving: "In uitzonderlijke gevallen: onevenredige benadeling van een ander belang (niet voor milieu-informatie).", absoluut: false },
+  { code: "5.2.1", naam: "Persoonlijke beleidsopvattingen", omschrijving: "Persoonlijke beleidsopvattingen in stukken voor intern beraad (niet: feiten, prognoses, beleidsalternatieven).", absoluut: false },
+];
+export const WOO_GROND = Object.fromEntries(WOO_GRONDEN.map((g) => [g.code, g])) as Record<string, WooGrond>;
+export const isWooGrond = (code: unknown): code is string => typeof code === "string" && code in WOO_GROND;
+
+/**
+ * Het voorstel van de assistent per soort persoonsgegeven; null = in een
+ * Woo-besluit gewoonlijk niet gelakt (een organisatie, een bedrag, een datum)
+ * en dus niet standaard. De behandelaar beslist per passage.
+ */
+export const WOO_GROND_VOOR_SOORT: Record<PiiSoort, string | null> = {
+  naam: "5.1.2.e",
+  adres: "5.1.2.e",
+  plaats: null,
+  organisatie: null,
+  datum: null,
+  geboortedatum: "5.1.2.e",
+  bsn: "5.1.1.e",
+  iban: "5.1.2.e",
+  bedrag: null,
+  telefoon: "5.1.2.e",
+  "e-mail": "5.1.2.e",
+  kenteken: "5.1.2.e",
+  zaaknummer: null,
+  identiteitsbewijs: "5.1.1.e",
+  rijbewijs: "5.1.1.e",
+  "kvk-nummer": null,
+  "btw-nummer": null,
+  "ip-adres": "5.1.2.e",
+  gezondheid: "5.1.1.d",
+  religie: "5.1.1.d",
+  etniciteit: "5.1.1.d",
+  biometrie: "5.1.1.d",
+  strafrechtelijk: "5.1.1.d",
+  overig: "5.1.2.e",
+};
+
+export const WOO_BEOORDELINGEN = ["openbaar", "deels-openbaar", "niet-openbaar", "reeds-openbaar"] as const;
+export type WooBeoordeling = (typeof WOO_BEOORDELINGEN)[number];
+export const WOO_BEOORDELINGNAAM: Record<WooBeoordeling, string> = {
+  openbaar: "Openbaar",
+  "deels-openbaar": "Deels openbaar",
+  "niet-openbaar": "Niet openbaar",
+  "reeds-openbaar": "Reeds openbaar",
+};
+
+/** Een gelakte passage: welke plaatshouder, welke soort, welke grond, hoe vaak. */
+export interface WooPassage {
+  /** Zoals in de tekst, zonder de grond: "PERSOON 1". */
+  plaatshouder: string;
+  soort: PiiSoort;
+  grond: string;
+  aantal: number;
+}
+
+/**
+ * Een keuze van de behandelaar per passage, die de herkenning overstijgt:
+ * een andere grond, of niet lakken (null). Sleutel: de plaatshouder.
+ */
+export type WooKeuzes = Record<string, string | null>;
+
+/** Iets wat de herkenning miste, overal in het stuk te lakken. */
+export interface WooExtra {
+  tekst: string;
+  grond: string;
+}
+
+/** Het label in de tekst: de plaatshouder met de grond. */
+export const wooLabel = (plaatshouder: string, grond: string) => `[${plaatshouder} · ${grond}]`;
+
+/** De beoordeling van één stuk voor de openbaarmaking. */
+export interface WooStuk {
+  procedure: string;
+  object: string;
+  objectTitel?: string | null;
+  /** De versie die is beoordeeld. */
+  versie: number;
+  /** Is het stuk sindsdien gewijzigd (een nieuwere versie)? Dan opnieuw beoordelen. */
+  verouderd?: boolean;
+  beoordeling: WooBeoordeling;
+  status: "concept" | "bevestigd";
+  passages: WooPassage[];
+  keuzes: WooKeuzes;
+  extra: WooExtra[];
+  /** Bij niet of reeds openbaar: de gronden of waar het al staat. */
+  gronden: string[];
+  toelichting?: string | null;
+  beoordeeld: string;
+  beoordeeldDoor: Persoonsverwijzing;
+  bevestigd?: string | null;
+  bevestigdDoor?: Persoonsverwijzing | null;
+}
+
+/** Een stuk in het Woo-dossier (ook in een map daarin), met zijn beoordeling. */
+export interface WooDossierStuk {
+  object: string;
+  titel: string;
+  datum?: string | null;
+  formaat?: string | null;
+  /** De laatste versie. */
+  versie: number;
+  /** Verplichte metadatavelden die nog leeg zijn. */
+  ontbreekt: string[];
+  /** Heeft de laatste versie een gelakte (geanonimiseerde) weergave? */
+  geanonimiseerd: boolean;
+  beoordeling?: WooStuk | null;
+}
+
+/** Wat het paneel bij een concept meegeeft. */
+export interface WooStukInvoer {
+  versie: number;
+  beoordeling: WooBeoordeling;
+  passages?: WooPassage[];
+  keuzes?: WooKeuzes;
+  extra?: WooExtra[];
+  gronden?: string[];
+  toelichting?: string | null;
+}
+
+/** Alle gronden die bij een stuk zijn toegepast, op volgorde van de wet. */
+export function grondenVan(s: Pick<WooStuk, "beoordeling" | "passages" | "gronden">): string[] {
+  const set = new Set<string>(s.gronden);
+  if (s.beoordeling === "deels-openbaar") for (const p of s.passages) set.add(p.grond);
+  const volgorde = WOO_GRONDEN.map((g) => g.code);
+  return [...set].filter(isWooGrond).sort((a, b) => volgorde.indexOf(a) - volgorde.indexOf(b));
+}
+
+export interface InventarisRegel {
+  nummer: number;
+  object: string;
+  titel: string;
+  datum?: string | null;
+  beoordeling: WooBeoordeling | "niet-beoordeeld";
+  gronden: string[];
+  toelichting?: string | null;
+  status: WooStuk["status"] | "niet-beoordeeld";
+}
+
+/** De inventarislijst: één regel per stuk in het dossier, op datum en titel. */
+export function maakInventaris(stukken: { object: string; titel: string; datum?: string | null }[], beoordelingen: WooStuk[]): InventarisRegel[] {
+  const per = new Map(beoordelingen.map((b) => [b.object, b]));
+  return [...stukken]
+    .sort((a, b) => (a.datum ?? "").localeCompare(b.datum ?? "") || a.titel.localeCompare(b.titel, "nl"))
+    .map((s, i) => {
+      const b = per.get(s.object);
+      return {
+        nummer: i + 1,
+        object: s.object,
+        titel: s.titel,
+        datum: s.datum ?? null,
+        beoordeling: b?.beoordeling ?? "niet-beoordeeld",
+        gronden: b ? grondenVan(b) : [],
+        toelichting: b?.toelichting ?? null,
+        status: b?.status ?? "niet-beoordeeld",
+      };
+    });
+}
+
+const csvVeld = (w: string) => (/[;"\n\r]/.test(w) ? `"${w.replace(/"/g, '""')}"` : w);
+
+/** Als CSV (puntkomma, zoals Excel in het Nederlands verwacht), met een BOM. */
+export function inventarisCsv(regels: InventarisRegel[]): string {
+  const kop = ["Nr.", "Titel", "Datum", "Beoordeling", "Weigeringsgronden", "Toelichting", "Identificatie"];
+  const r = regels.map((x) => [String(x.nummer), x.titel, x.datum ?? "", x.beoordeling === "niet-beoordeeld" ? "Niet beoordeeld" : WOO_BEOORDELINGNAAM[x.beoordeling], x.gronden.join(", "), x.toelichting ?? "", x.object]);
+  return "\uFEFF" + [kop, ...r].map((rij) => rij.map(csvVeld).join(";")).join("\r\n") + "\r\n";
+}
+
+const esc = (w: string) => w.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** Als html-document: om af te drukken, als PDF/A vast te leggen en bij het besluit te voegen. */
+export function inventarisHtml(regels: InventarisRegel[], kop: { titel: string; kenmerk?: string | null; onderwerp?: string | null; datum: string }): string {
+  const gebruikt = WOO_GRONDEN.filter((g) => regels.some((r) => r.gronden.includes(g.code)));
+  const rijen = regels
+    .map(
+      (r) =>
+        `<tr><td>${r.nummer}</td><td>${esc(r.titel)}</td><td>${esc(r.datum ?? "")}</td><td>${r.beoordeling === "niet-beoordeeld" ? "<em>niet beoordeeld</em>" : esc(WOO_BEOORDELINGNAAM[r.beoordeling])}</td><td>${esc(r.gronden.join(", "))}</td><td>${esc(r.toelichting ?? "")}</td></tr>`,
+    )
+    .join("\n");
+  return `<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><title>${esc(kop.titel)}</title>
+<style>body{font-family:sans-serif;font-size:10pt;margin:2cm}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px;text-align:left;vertical-align:top}th{background:#eee}h1{font-size:14pt}dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px}dt{font-weight:bold}</style>
+</head><body>
+<h1>${esc(kop.titel)}</h1>
+<p>${kop.kenmerk ? `Kenmerk ${esc(kop.kenmerk)} · ` : ""}${esc(kop.datum)}</p>
+${kop.onderwerp ? `<p>${esc(kop.onderwerp)}</p>` : ""}
+<table><thead><tr><th>Nr.</th><th>Titel</th><th>Datum</th><th>Beoordeling</th><th>Weigeringsgronden</th><th>Toelichting</th></tr></thead>
+<tbody>
+${rijen}
+</tbody></table>
+${gebruikt.length ? `<h2>Toegepaste weigeringsgronden (Wet open overheid)</h2><dl>${gebruikt.map((g) => `<dt>${g.code}</dt><dd>${esc(g.omschrijving)}</dd>`).join("")}</dl>` : ""}
+</body></html>
+`;
 }

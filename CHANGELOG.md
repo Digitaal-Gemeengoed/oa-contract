@@ -1,5 +1,11 @@
 # Wijzigingen
 
+## 0.18.0 — 2026-12-02
+
+- Woo, fase 2 (OA-ontwerp woo): de weigeringsgronden (`WOO_GRONDEN`: art. 5.1 lid 1 a–e, lid 2 a–i, lid 5 en art. 5.2) met een voorstel per soort persoonsgegeven (`WOO_GROND_VOOR_SOORT`). De beoordeling per stuk (`WooStuk`, `WooStukInvoer`, `WooDossierStuk`: openbaar, deels openbaar, niet openbaar, reeds openbaar), passages met plaatshouder en grond (`wooLabel`: "[PERSOON 1 · 5.1.2.e]"), keuzes en toevoegingen van de behandelaar.
+- De inventarislijst: `maakInventaris`, `inventarisCsv`, `inventarisHtml`, `grondenVan`.
+- LEES `wooStukken`, `wooInventaris`; VASTLEG `wooStuk`, `wooStukBevestigen`.
+
 ## 0.17.0 — 2026-12-02
 
 - Woo-verzoeken (OA-ontwerp woo, fase 1): procedures (nu `woo-verzoek`, bij een `Woo-dossier`) met stappen en taaksoorten, taken, werkgroepen en het logboek van een behandeling.

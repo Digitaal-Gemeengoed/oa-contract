@@ -58,3 +58,36 @@ test("procedure Woo-verzoek: stappen en taken", () => {
   for (const t of TAAKSOORTEN) assert.ok(TAAKNAAM[t]);
   assert.match(vandaagInNederland(new Date("2026-12-31T23:30:00Z")), /^2027-01-01$/);
 });
+
+// --- Openbaarmaking (fase 2) ---------------------------------------------------
+import { WOO_GRONDEN, WOO_GROND_VOOR_SOORT, PII_SOORT, isWooGrond, grondenVan, maakInventaris, inventarisCsv, inventarisHtml, wooLabel } from "../dist/index.js";
+
+test("de weigeringsgronden: 5.1 lid 1 a-e, lid 2 a-i, lid 5 en 5.2; voorstellen bestaan", () => {
+  assert.equal(WOO_GRONDEN.length, 16);
+  assert.equal(WOO_GRONDEN.filter((g) => g.absoluut).length, 5);
+  for (const s of Object.keys(PII_SOORT)) assert.ok(s in WOO_GROND_VOOR_SOORT, s);
+  for (const g of Object.values(WOO_GROND_VOOR_SOORT)) assert.ok(g === null || isWooGrond(g), String(g));
+  assert.equal(WOO_GROND_VOOR_SOORT.bsn, "5.1.1.e");
+  assert.equal(WOO_GROND_VOOR_SOORT.gezondheid, "5.1.1.d");
+  assert.equal(wooLabel("PERSOON 1", "5.1.2.e"), "[PERSOON 1 · 5.1.2.e]");
+});
+
+test("gronden van een stuk: uit de passages (deels openbaar) en de eigen gronden, op volgorde van de wet", () => {
+  const passages = [{ plaatshouder: "BSN 1", soort: "bsn", grond: "5.1.1.e", aantal: 1 }, { plaatshouder: "PERSOON 1", soort: "naam", grond: "5.1.2.e", aantal: 3 }];
+  assert.deepEqual(grondenVan({ beoordeling: "deels-openbaar", passages, gronden: ["5.2.1", "onzin"] }), ["5.1.1.e", "5.1.2.e", "5.2.1"]);
+  assert.deepEqual(grondenVan({ beoordeling: "niet-openbaar", passages, gronden: ["5.1.2.i"] }), ["5.1.2.i"], "niet openbaar: passages tellen niet");
+});
+
+test("inventarislijst: op datum, met de niet beoordeelde, als csv en html", () => {
+  const stukken = [{ object: "b", titel: "Besluit", datum: "2026-03-01" }, { object: "a", titel: "Aanvraag; met \"puntkomma\"", datum: "2026-01-15" }, { object: "c", titel: "Memo <intern>", datum: null }];
+  const beoordeeld = [{ object: "a", beoordeling: "deels-openbaar", status: "bevestigd", passages: [{ plaatshouder: "PERSOON 1", soort: "naam", grond: "5.1.2.e", aantal: 2 }], gronden: [], toelichting: null }];
+  const r = maakInventaris(stukken, beoordeeld);
+  assert.deepEqual(r.map((x) => [x.nummer, x.object, x.beoordeling]), [[1, "c", "niet-beoordeeld"], [2, "a", "deels-openbaar"], [3, "b", "niet-beoordeeld"]]);
+  const csv = inventarisCsv(r);
+  assert.ok(csv.startsWith("﻿Nr.;Titel;"));
+  assert.ok(csv.includes('"Aanvraag; met ""puntkomma"""'), csv);
+  assert.ok(csv.includes(";Deels openbaar;5.1.2.e;"));
+  const html = inventarisHtml(r, { titel: "Inventarislijst W-1", kenmerk: "W-1", datum: "2 december 2026" });
+  assert.ok(html.includes("Memo &lt;intern&gt;"));
+  assert.ok(html.includes("<dt>5.1.2.e</dt>"));
+});
